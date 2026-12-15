@@ -64,7 +64,9 @@
 
     // fit: the stage is laid out at 1360 x 760 and scaled to the mount's width
     function fit() {
-      var w = el.clientWidth || 1360, sc = Math.min(MAXS, Math.max(248, w - 32) / 1360), inv = 1 / sc, narrow = w < 760, s = root.style;
+      var w = el.clientWidth || 1360, narrow = w < 760, s = root.style;
+      // wide: fit the stack + chat (they reach 541 design px either side of centre) to the mount, not the whole 1360 stage
+      var sc = narrow ? Math.max(248, w - 32) / 1360 : Math.min(MAXS, (w / 2 - 12) / 541), inv = 1 / sc;
       s.setProperty('--tw-s', sc.toFixed(4));
       s.setProperty('--tw-cs', inv.toFixed(4));
       if (narrow) {
