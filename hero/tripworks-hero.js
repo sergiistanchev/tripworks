@@ -33,17 +33,20 @@
 
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var t0 = now(), playing = true, pausedAt = 0, raf = 0;
+    // the timeline is authored at SCENE (9s) per screen; play it faster so each screen lasts data-scene-seconds (default 5s)
+    var RATE = SCENE / (parseFloat(el.getAttribute('data-scene-seconds')) || 5);
 
     function anims() { return root.getAnimations ? root.getAnimations({ subtree: true }) : []; }
     function setClock(elapsedSec, play) {
-      t0 = now() - elapsedSec * 1000;
+      t0 = now() - elapsedSec * 1000 / RATE;
       anims().forEach(function (a) {
         if (a.animationName === 'twBounce' || a.animationName === 'twCaret') return;
+        a.playbackRate = RATE;
         if (play) { a.startTime = t0; } else { a.pause(); a.currentTime = elapsedSec * 1000; }
       });
       paint(elapsedSec);
     }
-    function elapsed() { return playing ? (now() - t0) / 1000 : pausedAt; }
+    function elapsed() { return playing ? (now() - t0) / 1000 * RATE : pausedAt; }
 
     // count-ups, written straight into their spans
     function paint(sec) {
