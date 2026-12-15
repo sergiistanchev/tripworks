@@ -15,6 +15,13 @@
   function mount(el) {
     if (el.__twHero) return;
     el.__twHero = true;
+    // fill the container even inside flex / grid parents that centre their children
+    var es = el.style;
+    if (!es.width) es.width = '100%';
+    if (!es.maxWidth) es.maxWidth = el.getAttribute('data-max-width') || '80rem';
+    if (!es.marginLeft && !es.marginRight) { es.marginLeft = 'auto'; es.marginRight = 'auto'; }
+    es.boxSizing = 'border-box';
+    var MAXS = parseFloat(el.getAttribute('data-max-scale')) || 1.25;   // how far past the 1360px design size it may grow
     var base = el.getAttribute('data-assets') || '';
     if (base && base.slice(-1) !== '/') base += '/';
     var style = document.createElement('style');
@@ -57,7 +64,7 @@
 
     // fit: the stage is laid out at 1360 x 760 and scaled to the mount's width
     function fit() {
-      var w = el.clientWidth || 1360, sc = Math.min(1, Math.max(248, w - 32) / 1360), inv = 1 / sc, narrow = w < 760, s = root.style;
+      var w = el.clientWidth || 1360, sc = Math.min(MAXS, Math.max(248, w - 32) / 1360), inv = 1 / sc, narrow = w < 760, s = root.style;
       s.setProperty('--tw-s', sc.toFixed(4));
       s.setProperty('--tw-cs', inv.toFixed(4));
       if (narrow) {
