@@ -88,7 +88,7 @@
       await wait(600); if (!ok()) return;
       field.classList.remove('is-empty'); field.classList.add('is-typing'); field.textContent = '';
       if (reduce) field.textContent = PROMPT;
-      else for (var i = 1; i <= PROMPT.length; i++) { field.textContent = PROMPT.slice(0, i); if (i === 3) send.classList.add('is-ready'); await wait(20 + Math.random() * 28); if (!ok()) return; }
+      else for (var i = 2; i < PROMPT.length + 2; i += 2) { field.textContent = PROMPT.slice(0, i); if (i === 4) send.classList.add('is-ready'); await wait(12 + Math.random() * 10); if (!ok()) return; }   /* 2 chars per step, ~1.5s for a long prompt */
       await wait(400); if (!ok()) return;
       field.textContent = 'Ask for a change…'; field.classList.remove('is-typing'); field.classList.add('is-empty'); send.classList.remove('is-ready');
       body.insertAdjacentHTML('beforeend', '<div class="tw-chat_bubble">' + esc(PROMPT) + '</div><div class="tw-chat_dots" aria-hidden="true"><i></i><i></i><i></i></div>');
