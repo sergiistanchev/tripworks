@@ -7,7 +7,7 @@
  *   > [data-tw-parallax-img]      photo inside an overflow-hidden frame: slow inner parallax
  *   > [data-tw-parallax-front]    front UI card floating above the photo: faster, opposite drift
  * - Count-up stat numbers on scroll ([data-tw-count] and stat value classes; data-tw-count="off" to skip)
- * - App showcase: accordion that switches phone screens ([data-tw-app], see initAppShowcase)
+ * - App showcase: accordion that switches phone screens ([data-tw-app], see initAppShowcase); a white card floats to the open item
  * - [data-tw-faq-item] / [data-tw-faq-q] / .faq1_answer: accordion, one open at a time
  *
  * Respects prefers-reduced-motion. No dependencies.
@@ -192,6 +192,23 @@
         var bar = it.querySelector('[data-tw-app-progress]');
         if (bar) { bar.style.transformOrigin = 'left center'; bar.style.transform = 'scaleX(0)'; }
       });
+      // White card that floats to the active item and takes its height (1rem wider on each side).
+      var list = items[0].parentNode, hl = document.createElement('div'), raf = 0;
+      if (getComputedStyle(list).position === 'static') list.style.position = 'relative';
+      hl.setAttribute('aria-hidden', 'true');
+      hl.className = 'tw-app-highlight';
+      hl.style.cssText = 'position:absolute;left:-1rem;right:-1rem;top:0;height:0;z-index:0;pointer-events:none;background:#fff;border-radius:1rem;' +
+        'box-shadow:0 12px 32px rgba(1,19,109,.10),0 2px 6px rgba(1,19,109,.05);opacity:0;' +
+        (reduce ? '' : 'transition:top .45s ' + ease + ', height .45s ' + ease + ', opacity .3s ease;');
+      list.insertBefore(hl, list.firstChild);
+      items.forEach(function (it) { it.style.position = 'relative'; it.style.zIndex = '1'; });
+      function placeHl() {
+        var it = items[cur]; if (!it) return;
+        var p = it.querySelector('[data-tw-app-panel]');
+        var h = it.offsetHeight - (p ? p.offsetHeight : 0) + (p && it.classList.contains('is-active') ? p.scrollHeight : 0);
+        hl.style.top = it.offsetTop + 'px'; hl.style.height = h + 'px'; hl.style.opacity = '1';
+      }
+      function trackHl() { cancelAnimationFrame(raf); var t0 = Date.now(); (function f() { placeHl(); if (Date.now() - t0 < 500) raf = requestAnimationFrame(f); })(); }
       function setBar(it, run) {
         var bar = it.querySelector('[data-tw-app-progress]');
         if (!bar) return;
@@ -208,6 +225,7 @@
           if (p) p.style.height = on ? p.scrollHeight + 'px' : '0px';
           setBar(it, on && auto && inView);
         });
+        trackHl();
         var inS = screens[i % screens.length], outS = prev >= 0 ? screens[prev % screens.length] : null;
         if (!outS || outS === inS) return;
         var back = dir < 0;
@@ -242,6 +260,7 @@
       window.addEventListener('resize', function () {
         var p = items[cur] && items[cur].querySelector('[data-tw-app-panel]');
         if (p) p.style.height = p.scrollHeight + 'px';
+        placeHl();
       });
     });
   }
