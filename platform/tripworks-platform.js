@@ -60,32 +60,52 @@
     tick();
   }
 
+  // FAQ: same behaviour and look as the Studio page (studio/tripworks-studio.js).
+  // [data-tw-faq-item] > [data-tw-faq-q] (+ .faq1_icon-wrapper[data-tw-icon="plus"]) and .faq1_answer.
+  // One open at a time, all closed at start, plus icon turns into an X when open.
+  var FAQ_CSS = '[data-tw-faq-item] .faq1_answer{height:0;overflow:hidden;transition:height .35s cubic-bezier(.2,.7,.2,1)}' +
+    '[data-tw-faq-item] .faq1_icon-wrapper{justify-content:center;align-items:center;transition:transform .3s cubic-bezier(.2,.7,.2,1)}' +
+    '[data-tw-faq-item].is-open .faq1_icon-wrapper{transform:rotate(45deg)}';
+  var PLUS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+
   function initFaq() {
     var items = Array.prototype.slice.call(document.querySelectorAll('[data-tw-faq-item]'));
-    items.forEach(function (item) {
-      var q = item.querySelector('[data-tw-faq-q]');
-      var a = item.querySelector('.faq1_answer');
-      if (!q || !a) return;
-      a.style.overflow = 'hidden';
+    if (!items.length) return;
+    if (!document.getElementById('tw-faq-css')) {
+      var st = document.createElement('style'); st.id = 'tw-faq-css'; st.textContent = FAQ_CSS; document.head.appendChild(st);
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tw-icon="plus"]'), function (el) {
+      if (!el.innerHTML.trim()) el.innerHTML = PLUS;
+    });
+    function openIt(it) {
+      var a = it.querySelector('.faq1_answer');
+      it.classList.add('is-open');
+      it.querySelector('[data-tw-faq-q]').setAttribute('aria-expanded', 'true');
+      a.style.height = a.scrollHeight + 'px';
+      setTimeout(function () { if (it.classList.contains('is-open')) a.style.height = 'auto'; }, 360);
+    }
+    function close(it) {
+      var a = it.querySelector('.faq1_answer');
+      a.style.height = a.scrollHeight + 'px';
+      void a.offsetHeight;
+      it.classList.remove('is-open');
+      it.querySelector('[data-tw-faq-q]').setAttribute('aria-expanded', 'false');
       a.style.height = '0px';
-      a.style.transition = 'height .3s ease';
+    }
+    items.forEach(function (it, i) {
+      var q = it.querySelector('[data-tw-faq-q]');
+      var a = it.querySelector('.faq1_answer');
+      if (!q || !a) return;
       q.setAttribute('role', 'button');
       q.setAttribute('tabindex', '0');
       q.setAttribute('aria-expanded', 'false');
+      a.id = a.id || 'tw-faq-' + i;
+      q.setAttribute('aria-controls', a.id);
+      a.style.height = '0px';
       function toggle() {
-        var open = item.classList.contains('is-open');
-        items.forEach(function (o) {
-          var oa = o.querySelector('.faq1_answer');
-          o.classList.remove('is-open');
-          if (oa) oa.style.height = '0px';
-          var oq = o.querySelector('[data-tw-faq-q]');
-          if (oq) oq.setAttribute('aria-expanded', 'false');
-        });
-        if (!open) {
-          item.classList.add('is-open');
-          a.style.height = a.scrollHeight + 'px';
-          q.setAttribute('aria-expanded', 'true');
-        }
+        var open = !it.classList.contains('is-open');
+        items.forEach(function (o) { if (o !== it && o.classList.contains('is-open')) close(o); });
+        open ? openIt(it) : close(it);
       }
       q.addEventListener('click', toggle);
       q.addEventListener('keydown', function (e) {
