@@ -201,6 +201,12 @@
       hl.style.cssText = 'position:absolute;left:-1rem;right:-1rem;top:0;height:0;z-index:0;pointer-events:none;background:#fff;border-radius:1rem;' +
         'box-shadow:0 12px 32px rgba(1,19,109,.10),0 2px 6px rgba(1,19,109,.05);opacity:0;' +
         (reduce ? '' : 'transition:top .45s ' + ease + ', height .45s ' + ease + ', opacity .3s ease;');
+      // On a dark section (light text) use a translucent card instead of a white one.
+      var rgb = (getComputedStyle(list).color.match(/\d+(\.\d+)?/g) || [0, 0, 0]).map(Number);
+      if ((0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.6) {
+        hl.style.background = 'color-mix(in srgb, currentColor 9%, transparent)';
+        hl.style.boxShadow = 'none';
+      }
       list.insertBefore(hl, list.firstChild);
       items.forEach(function (it) { it.style.position = 'relative'; it.style.zIndex = '1'; });
       function placeHl() {
