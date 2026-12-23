@@ -8,6 +8,7 @@
  *   > [data-tw-parallax-front]    front UI card floating above the photo: faster, opposite drift
  * - Count-up stat numbers on scroll ([data-tw-count] and stat value classes; data-tw-count="off" to skip)
  * - App showcase: accordion that switches phone screens ([data-tw-app], see initAppShowcase); a white card floats to the open item
+ * - [data-tw-app-demo]: looping app walkthrough in the hero phone (notifications, taps, screen pushes)
  * - [data-tw-faq-item] / [data-tw-faq-q] / .faq1_answer: accordion, one open at a time
  *
  * Respects prefers-reduced-motion. No dependencies.
@@ -265,7 +266,128 @@
     });
   }
 
-  function init() { initParallax(); initFaq(); initCounters(); initAppShowcase(); }
+  // Hero app demo: a looping walkthrough of the app inside the phone.
+  // [data-tw-app-demo] (the screen box) > img[data-tw-demo-screen="calendar|manifest|checkin|booking|payment|reports"].
+  // Push notifications, taps, toasts and iOS-style screen pushes are drawn on top by this script.
+  var DEMO_CSS = '[data-tw-app-demo]{position:relative;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif}' +
+    '[data-tw-app-demo] [data-tw-demo-screen]{position:absolute;top:0;left:0;width:100%;height:100%;will-change:transform,opacity}' +
+    '.twd-notif{position:absolute;left:3.5%;right:3.5%;top:6.4%;z-index:20;display:flex;gap:.6em;align-items:flex-start;padding:.75em .8em;border-radius:1.1em;' +
+    'background:rgba(246,247,250,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(1,19,109,.18);' +
+    'transform:translateY(-140%);opacity:0;transition:transform .55s cubic-bezier(.32,.72,0,1),opacity .35s ease;font-size:var(--twd-fs,11px);line-height:1.3;color:#222}' +
+    '.twd-notif.is-in{transform:translateY(0);opacity:1}' +
+    '.twd-notif-icon{flex:none;width:2.6em;height:2.6em;border-radius:.65em;background:#3355FF;display:flex;align-items:center;justify-content:center}' +
+    '.twd-notif-body{flex:1;min-width:0}.twd-notif-top{display:flex;justify-content:space-between;font-size:.85em;color:#6B6E75;margin-bottom:.15em}' +
+    '.twd-notif-title{font-weight:600}.twd-notif-text{color:#44464B}' +
+    '.twd-tap{position:absolute;z-index:30;width:3.4em;height:3.4em;margin:-1.7em 0 0 -1.7em;border-radius:50%;background:rgba(51,85,255,.28);border:2px solid rgba(255,255,255,.9);' +
+    'box-shadow:0 2px 10px rgba(1,19,109,.25);opacity:0;transform:scale(1.4);transition:transform .35s ease,opacity .25s ease;pointer-events:none;font-size:var(--twd-fs,11px)}' +
+    '.twd-tap.is-on{opacity:1;transform:scale(1)}.twd-tap.is-press{transform:scale(.78);background:rgba(51,85,255,.45)}' +
+    '.twd-toast{position:absolute;left:50%;bottom:20%;z-index:25;display:flex;align-items:center;gap:.5em;padding:.7em 1.1em;border-radius:999px;background:#0B1230;color:#fff;' +
+    'font-size:var(--twd-fs,11px);font-weight:600;white-space:nowrap;box-shadow:0 10px 24px rgba(1,19,109,.25);opacity:0;transform:translate(-50%,40%) scale(.96);transition:transform .45s cubic-bezier(.32,.72,0,1),opacity .3s ease}' +
+    '.twd-toast.is-in{opacity:1;transform:translate(-50%,0) scale(1)}.twd-toast-dot{width:1.4em;height:1.4em;border-radius:50%;background:#2F8F4E;display:flex;align-items:center;justify-content:center}' +
+    '.twd-scan{position:absolute;left:24.4%;width:51.1%;height:.35%;top:31%;z-index:5;background:#3355FF;box-shadow:0 0 12px 2px rgba(51,85,255,.7);border-radius:2px;opacity:0}' +
+    '.twd-scan.is-on{opacity:1;animation:twdScan 1.1s ease-in-out infinite alternate}@keyframes twdScan{from{top:31%}to{top:54%}}';
+
+  var ICON_SVG = '<svg width="58%" height="58%" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11.5L22 3l-6.5 18-3.8-7.7L2 11.5z" fill="#fff"/></svg>';
+  var CHECK_SVG = '<svg width="70%" height="70%" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  // Coordinates are in the 393 x 852 screen space of the SVG screens.
+  var DEMO_STEPS = [
+    { at: 600, notif: ['New booking request', 'Dana W. wants 3 seats on the 4:30 PM Sunset flight.'] },
+    { at: 2600, tap: [196, 604], go: 'booking' },
+    { at: 4900, tap: [196, 693] },
+    { at: 5300, toast: 'Booking created \u00b7 $558.62', notifOut: true },
+    { at: 7000, notif: ['Text from Okafor party', '\u201cWe just parked, heading to the dock now!\u201d'] },
+    { at: 8800, tap: [196, 90], go: 'manifest' },
+    { at: 10600, tap: [106, 212], go: 'checkin', scan: true },
+    { at: 12600, toast: 'Okafor party \u00b7 3 checked in' },
+    { at: 14200, notif: ['Brandt party arrived', 'Balance due on arrival: $264.00'] },
+    { at: 15900, tap: [196, 90], go: 'payment' },
+    { at: 17800, tap: [196, 693] },
+    { at: 18200, toast: 'Payment approved \u00b7 $264.00' },
+    { at: 19900, tap: [269, 786], go: 'reports' },
+    { at: 21000, notif: ['Live reports', 'Sales are up 12% on last Saturday.'] },
+    { at: 23800, tap: [52, 786], go: 'calendar', back: true },
+    { at: 25200, end: true }
+  ];
+
+  function initAppDemo() {
+    Array.prototype.slice.call(document.querySelectorAll('[data-tw-app-demo]')).forEach(function (root) {
+      var screens = {};
+      Array.prototype.slice.call(root.querySelectorAll('[data-tw-demo-screen]')).forEach(function (img) { screens[img.getAttribute('data-tw-demo-screen')] = img; });
+      if (!screens.calendar) return;
+      if (!document.getElementById('tw-demo-css')) {
+        var st = document.createElement('style'); st.id = 'tw-demo-css'; st.textContent = DEMO_CSS; document.head.appendChild(st);
+      }
+      Object.keys(screens).forEach(function (k) {
+        var s = screens[k]; s.style.zIndex = k === 'calendar' ? '2' : '1'; s.style.transform = k === 'calendar' ? 'translateX(0)' : 'translateX(100%)';
+      });
+      if (reduce) return;
+      function el(cls, html) { var d = document.createElement('div'); d.className = cls; if (html) d.innerHTML = html; root.appendChild(d); return d; }
+      var notif = el('twd-notif', '<div class="twd-notif-icon">' + ICON_SVG + '</div><div class="twd-notif-body"><div class="twd-notif-top"><span>TRIPWORKS</span><span>now</span></div><div class="twd-notif-title"></div><div class="twd-notif-text"></div></div>');
+      var tap = el('twd-tap'), toast = el('twd-toast', '<span class="twd-toast-dot">' + CHECK_SVG + '</span><span class="twd-toast-text"></span>'), scan = el('twd-scan');
+      function size() { root.style.setProperty('--twd-fs', Math.max(8, root.clientWidth / 30) + 'px'); }
+      size(); window.addEventListener('resize', size);
+      var cur = 'calendar', timers = [], running = false, ease = 'cubic-bezier(.32,.72,0,1)';
+      function go(name, back) {
+        var inS = screens[name], outS = screens[cur]; if (!inS || inS === outS) return;
+        inS.style.transition = 'none'; outS.style.transition = 'none';
+        inS.style.zIndex = back ? '1' : '3'; outS.style.zIndex = back ? '3' : '2';
+        inS.style.transform = back ? 'translateX(-28%)' : 'translateX(100%)'; inS.style.opacity = back ? '.6' : '1';
+        void inS.offsetWidth;
+        var tr = 'transform 520ms ' + ease + ', opacity 520ms ' + ease;
+        inS.style.transition = tr; outS.style.transition = tr;
+        inS.style.transform = 'translateX(0)'; inS.style.opacity = '1';
+        outS.style.transform = back ? 'translateX(100%)' : 'translateX(-28%)'; outS.style.opacity = back ? '1' : '.6';
+        Object.keys(screens).forEach(function (k) { var s = screens[k]; if (s !== inS && s !== outS) { s.style.transition = 'none'; s.style.transform = 'translateX(100%)'; s.style.zIndex = '1'; } });
+        cur = name;
+      }
+      function doTap(x, y, then) {
+        tap.style.left = (x / 393 * 100) + '%'; tap.style.top = (y / 852 * 100) + '%';
+        tap.classList.add('is-on');
+        later(function () { tap.classList.add('is-press'); }, 320);
+        later(function () { tap.classList.remove('is-press'); if (then) then(); }, 520);
+        later(function () { tap.classList.remove('is-on'); }, 760);
+      }
+      function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+      function run() {
+        if (running) return; running = true;
+        DEMO_STEPS.forEach(function (s) {
+          later(function () {
+            if (s.notif) {
+              notif.querySelector('.twd-notif-title').textContent = s.notif[0];
+              notif.querySelector('.twd-notif-text').textContent = s.notif[1];
+              notif.classList.add('is-in');
+            }
+            if (s.notifOut) notif.classList.remove('is-in');
+            if (s.toast) {
+              toast.querySelector('.twd-toast-text').textContent = s.toast; toast.classList.add('is-in');
+              later(function () { toast.classList.remove('is-in'); }, 1500);
+            }
+            if (s.tap) {
+              doTap(s.tap[0], s.tap[1], function () {
+                notif.classList.remove('is-in');
+                if (s.go) go(s.go, s.back);
+                scan.classList.toggle('is-on', !!s.scan);
+                if (s.scan) later(function () { scan.classList.remove('is-on'); }, 1700);
+              });
+            }
+            if (s.end) { running = false; timers = []; if (inView) run(); }
+          }, s.at);
+        });
+      }
+      function stop() { timers.forEach(clearTimeout); timers = []; running = false; notif.classList.remove('is-in'); toast.classList.remove('is-in'); tap.className = 'twd-tap'; scan.classList.remove('is-on'); if (cur !== 'calendar') go('calendar', true); }
+      var inView = true;
+      if ('IntersectionObserver' in window) {
+        inView = false;
+        new IntersectionObserver(function (es) {
+          inView = es[0].isIntersecting;
+          if (inView) run(); else stop();
+        }, { threshold: 0.3 }).observe(root);
+      } else run();
+    });
+  }
+
+  function init() { initParallax(); initFaq(); initCounters(); initAppShowcase(); initAppDemo(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
