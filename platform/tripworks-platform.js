@@ -7,6 +7,7 @@
  *   > [data-tw-parallax-img]      photo inside an overflow-hidden frame: slow inner parallax
  *   > [data-tw-parallax-front]    front UI card floating above the photo: faster, opposite drift
  * - Count-up stat numbers on scroll ([data-tw-count] and stat value classes; data-tw-count="off" to skip)
+ * - App showcase: accordion that switches phone screens ([data-tw-app], see initAppShowcase)
  * - [data-tw-faq-item] / [data-tw-faq-q] / .faq1_answer: accordion, one open at a time
  *
  * Respects prefers-reduced-motion. No dependencies.
@@ -146,7 +147,86 @@
     items.forEach(function (it) { io.observe(it.el); });
   }
 
-  function init() { initParallax(); initFaq(); initCounters(); }
+  // App showcase: accordion on the left switches the phone screen on the right.
+  // [data-tw-app] wraps it all. Items: [data-tw-app-item] containing [data-tw-app-q] (the button),
+  // [data-tw-app-panel] (collapsible text) and optional [data-tw-app-progress] (bar).
+  // Screens: [data-tw-app-screen] stacked inside the phone, in the same order as the items.
+  // The screen change is an iOS-style push: new screen slides in from the right while the old one
+  // shifts left and dims. Auto-advances every 5s while in view; stops once someone clicks.
+  function initAppShowcase() {
+    Array.prototype.slice.call(document.querySelectorAll('[data-tw-app]')).forEach(function (root) {
+      var items = Array.prototype.slice.call(root.querySelectorAll('[data-tw-app-item]'));
+      var screens = Array.prototype.slice.call(root.querySelectorAll('[data-tw-app-screen]'));
+      if (!items.length || !screens.length) return;
+      var ease = 'cubic-bezier(.32,.72,0,1)', dur = reduce ? 0 : 520, cur = -1, timer = null, auto = !reduce, inView = false, PERIOD = 5000;
+      screens.forEach(function (s, i) {
+        s.style.position = 'absolute'; s.style.top = '0'; s.style.left = '0'; s.style.width = '100%'; s.style.height = '100%';
+        s.style.willChange = 'transform, opacity';
+        s.style.transform = i === 0 ? 'translateX(0)' : 'translateX(100%)';
+        s.style.zIndex = i === 0 ? '2' : '1';
+        s.style.boxShadow = '-12px 0 24px rgba(1,19,109,.08)';
+      });
+      items.forEach(function (it) {
+        var p = it.querySelector('[data-tw-app-panel]');
+        if (p) { p.style.overflow = 'hidden'; p.style.height = '0px'; p.style.transition = 'height .4s ' + ease; }
+        var bar = it.querySelector('[data-tw-app-progress]');
+        if (bar) { bar.style.transformOrigin = 'left center'; bar.style.transform = 'scaleX(0)'; }
+      });
+      function setBar(it, run) {
+        var bar = it.querySelector('[data-tw-app-progress]');
+        if (!bar) return;
+        bar.style.transition = 'none'; bar.style.transform = 'scaleX(0)';
+        if (run) { void bar.offsetWidth; bar.style.transition = 'transform ' + PERIOD + 'ms linear'; bar.style.transform = 'scaleX(1)'; }
+      }
+      function show(i, dir) {
+        if (i === cur) return;
+        var prev = cur; cur = i;
+        items.forEach(function (it, k) {
+          var on = k === i, p = it.querySelector('[data-tw-app-panel]'), q = it.querySelector('[data-tw-app-q]');
+          it.classList.toggle('is-active', on);
+          if (q) q.setAttribute('aria-expanded', on ? 'true' : 'false');
+          if (p) p.style.height = on ? p.scrollHeight + 'px' : '0px';
+          setBar(it, on && auto && inView);
+        });
+        var inS = screens[i % screens.length], outS = prev >= 0 ? screens[prev % screens.length] : null;
+        if (!outS || outS === inS) return;
+        var back = dir < 0;
+        inS.style.transition = 'none'; outS.style.transition = 'none';
+        inS.style.zIndex = back ? '1' : '3'; outS.style.zIndex = back ? '3' : '2';
+        inS.style.transform = back ? 'translateX(-28%)' : 'translateX(100%)';
+        inS.style.opacity = back ? '.6' : '1';
+        void inS.offsetWidth;
+        var tr = 'transform ' + dur + 'ms ' + ease + ', opacity ' + dur + 'ms ' + ease;
+        inS.style.transition = tr; outS.style.transition = tr;
+        inS.style.transform = 'translateX(0)'; inS.style.opacity = '1';
+        outS.style.transform = back ? 'translateX(100%)' : 'translateX(-28%)';
+        outS.style.opacity = back ? '1' : '.6';
+        screens.forEach(function (s) { if (s !== inS && s !== outS) { s.style.transition = 'none'; s.style.transform = 'translateX(100%)'; s.style.zIndex = '1'; } });
+      }
+      function next() { show((cur + 1) % items.length, 1); }
+      function loop() { clearTimeout(timer); if (auto && inView) timer = setTimeout(function () { next(); loop(); }, PERIOD); }
+      items.forEach(function (it, k) {
+        var q = it.querySelector('[data-tw-app-q]') || it;
+        q.setAttribute('role', 'button'); q.setAttribute('tabindex', '0');
+        function go() { auto = false; clearTimeout(timer); items.forEach(function (x) { setBar(x, false); }); show(k, k < cur ? -1 : 1); }
+        q.addEventListener('click', go);
+        q.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      });
+      show(0, 1);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (es) {
+          inView = es[0].isIntersecting;
+          if (inView && auto) { setBar(items[cur], true); loop(); } else { clearTimeout(timer); }
+        }, { threshold: 0.35 }).observe(root);
+      }
+      window.addEventListener('resize', function () {
+        var p = items[cur] && items[cur].querySelector('[data-tw-app-panel]');
+        if (p) p.style.height = p.scrollHeight + 'px';
+      });
+    });
+  }
+
+  function init() { initParallax(); initFaq(); initCounters(); initAppShowcase(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
